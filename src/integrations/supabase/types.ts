@@ -82,12 +82,31 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      delete_site_user: {
+        Args: { target_user_id: string }
+        Returns: undefined
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
           _user_id: string
         }
         Returns: boolean
+      }
+      list_site_users: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          id: string
+          email: string
+          created_at: string
+          last_sign_in_at: string | null
+          display_name: string
+          is_admin: boolean
+        }[]
+      }
+      set_site_user_admin: {
+        Args: { target_user_id: string; make_admin: boolean }
+        Returns: undefined
       }
     }
     Enums: {
