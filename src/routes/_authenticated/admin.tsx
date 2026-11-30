@@ -74,6 +74,8 @@ function Admin() {
   const [ordemArquivo, setOrdemArquivo] = useState("0");
   const [enviandoArquivo, setEnviandoArquivo] = useState(false);
   const [bucketPronto, setBucketPronto] = useState(false);
+  const [usuariosFeedback, setUsuariosFeedback] = useState("");
+  const [alterandoUsuario, setAlterandoUsuario] = useState<string | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const reservasConhecidasRef = useRef<Set<string> | null>(null);
   const { data: isAdmin } = useQuery({
@@ -113,6 +115,41 @@ function Admin() {
     void prepararBucket();
     return () => { cancelado = true; };
   }, [isAdmin]);
+
+  const { data: usuarioAtualId } = useQuery({
+    queryKey: ["admin-usuario-atual"],
+    enabled: isAdmin === true,
+    queryFn: async () => {
+      const { data } = await supabase.auth.getUser();
+      return data.user?.id ?? null;
+    },
+  });
+  const { data: usuarios = [], isLoading: carregandoUsuarios, refetch: recarregarUsuarios } = useQuery({
+    queryKey: ["admin-usuarios"],
+    enabled: isAdmin === true,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("list_site_users");
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+  async function alterarPermissaoUsuario(usuarioId: string, tornarAdmin: boolean) {
+    const acao = tornarAdmin ? "promover este usuário a administrador" : "retirar o acesso administrativo deste usuário";
+    if (!window.confirm(`Tem certeza de que deseja ${acao}?`)) return;
+    setAlterandoUsuario(usuarioId);
+    setUsuariosFeedback("");
+    const { error } = await supabase.rpc("set_site_user_admin", {
+      target_user_id: usuarioId,
+      make_admin: tornarAdmin,
+    });
+    setAlterandoUsuario(null);
+    if (error) {
+      setUsuariosFeedback("Não foi possível alterar a permissão: " + error.message);
+      return;
+    }
+    setUsuariosFeedback("Permissão atualizada com sucesso.");
+    await recarregarUsuarios();
+  }
 
   const { data: videos = [], refetch: recarregarVideos } = useQuery({
     queryKey: ["videos-pousada-admin"],
@@ -443,6 +480,42 @@ function Admin() {
         {isAdmin && isLoading && <p className="text-muted-foreground">Carregando painel…</p>}
         {isAdmin && !isLoading && (
           <>
+            <section className="mb-8 rounded-2xl border bg-card p-4 sm:p-5">
+              <div className="mb-4">
+                <h2 className="text-xl font-bold text-primary">Gerenciar usuários</h2>
+                <p className="text-sm text-muted-foreground">Consulte as contas cadastradas e controle quem pode acessar o painel administrativo.</p>
+              </div>
+              <div className="mb-4 flex flex-wrap items-center gap-2">
+                <Badge variant="secondary">{usuarios.length} usuário(s)</Badge>
+                <Badge>{usuarios.filter((u) => u.is_admin).length} administrador(es)</Badge>
+                <Button type="button" size="sm" variant="outline" onClick={() => void recarregarUsuarios()} disabled={carregandoUsuarios}>Atualizar lista</Button>
+              </div>
+              {usuariosFeedback && <p role="status" className="mb-3 text-sm text-muted-foreground">{usuariosFeedback}</p>}
+              {carregandoUsuarios ? <p className="text-sm text-muted-foreground">Carregando usuários…</p> : usuarios.length === 0 ? <p className="text-sm text-muted-foreground">Nenhum usuário cadastrado.</p> : (
+                <div className="space-y-3">
+                  {usuarios.map((usuario) => (
+                    <article key={usuario.id} className="flex flex-col gap-3 rounded-xl border p-3 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="min-w-0">
+                        <p className="break-all font-semibold">{usuario.display_name || "Usuário"}</p>
+                        <p className="break-all text-sm text-muted-foreground">{usuario.email}</p>
+                        <p className="mt-1 text-xs text-muted-foreground">Cadastro: {new Date(usuario.created_at).toLocaleDateString("pt-BR")} · Último acesso: {usuario.last_sign_in_at ? new Date(usuario.last_sign_in_at).toLocaleDateString("pt-BR") : "Ainda não entrou"}</p>
+                        <div className="mt-2"><Badge variant={usuario.is_admin ? "default" : "secondary"}>{usuario.is_admin ? "Administrador" : "Hóspede"}</Badge></div>
+                      </div>
+                      <div className="shrink-0">
+                        {usuario.id === usuarioAtualId ? (
+                          <span className="text-xs text-muted-foreground">Sua conta atual</span>
+                        ) : (
+                          <Button type="button" size="sm" variant={usuario.is_admin ? "outline" : "default"} disabled={alterandoUsuario === usuario.id} onClick={() => void alterarPermissaoUsuario(usuario.id, !usuario.is_admin)}>
+                            {alterandoUsuario === usuario.id ? "Salvando…" : usuario.is_admin ? "Retirar administrador" : "Tornar administrador"}
+                          </Button>
+                        )}
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+              <p className="mt-3 text-xs text-muted-foreground">Por segurança, a conta que está usando o painel não pode alterar a própria permissão. O site também não permite remover o último administrador.</p>
+            </section>
             <section className="mb-8">
               <div className="mb-4">
                 <p className="text-sm font-medium uppercase tracking-wider text-muted-foreground">Visão geral</p>
