@@ -124,7 +124,7 @@ function Admin() {
       return data.user?.id ?? null;
     },
   });
-  const { data: usuarios = [], isLoading: carregandoUsuarios, refetch: recarregarUsuarios } = useQuery({
+  const { data: usuarios = [], isLoading: carregandoUsuarios, error: erroUsuarios, refetch: recarregarUsuarios } = useQuery({
     queryKey: ["admin-usuarios"],
     enabled: isAdmin === true,
     queryFn: async () => {
@@ -491,7 +491,7 @@ function Admin() {
                 <Button type="button" size="sm" variant="outline" onClick={() => void recarregarUsuarios()} disabled={carregandoUsuarios}>Atualizar lista</Button>
               </div>
               {usuariosFeedback && <p role="status" className="mb-3 text-sm text-muted-foreground">{usuariosFeedback}</p>}
-              {carregandoUsuarios ? <p className="text-sm text-muted-foreground">Carregando usuários…</p> : usuarios.length === 0 ? <p className="text-sm text-muted-foreground">Nenhum usuário cadastrado.</p> : (
+              {carregandoUsuarios ? <p className="text-sm text-muted-foreground">Carregando usuários…</p> : erroUsuarios ? <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">Não foi possível carregar a lista: {(erroUsuarios as Error).message}. Atualize a página ou toque em “Atualizar lista”.</div> : usuarios.length === 0 ? <p className="text-sm text-muted-foreground">Nenhum usuário cadastrado foi retornado pelo banco.</p> : (
                 <div className="space-y-3">
                   {usuarios.map((usuario) => (
                     <article key={usuario.id} className="flex flex-col gap-3 rounded-xl border p-3 sm:flex-row sm:items-center sm:justify-between">
