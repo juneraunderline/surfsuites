@@ -75,6 +75,7 @@ function Admin() {
   const [enviandoArquivo, setEnviandoArquivo] = useState(false);
   const [bucketPronto, setBucketPronto] = useState(false);
   const [usuariosFeedback, setUsuariosFeedback] = useState("");
+  const [mostrarGerenciamentoUsuarios, setMostrarGerenciamentoUsuarios] = useState(false);
   const [alterandoUsuario, setAlterandoUsuario] = useState<string | null>(null);
   const [excluindoUsuario, setExcluindoUsuario] = useState<string | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
@@ -482,6 +483,7 @@ function Admin() {
           <h1 className="text-3xl font-extrabold text-primary">Reservas</h1>
           <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
             <Button className="w-full" variant="outline" onClick={() => navigate({ to: "/hospede" })}>Abrir guia do hóspede</Button>
+            <Button className="w-full" variant={mostrarGerenciamentoUsuarios ? "default" : "outline"} onClick={() => setMostrarGerenciamentoUsuarios((aberto) => !aberto)}>{mostrarGerenciamentoUsuarios ? "Fechar gerenciamento" : "Gerenciar usuários"}</Button>
             <Button className="w-full" variant="outline" onClick={() => navigate({ to: "/guia-admin" })}>Editar guia do hóspede</Button>
             <Button className="w-full" variant="outline" onClick={() => navigate({ to: "/" })}>Voltar ao site</Button>
             <Button className="w-full" variant="outline" onClick={sair}>Sair</Button>
@@ -496,6 +498,7 @@ function Admin() {
         {isAdmin && isLoading && <p className="text-muted-foreground">Carregando painel…</p>}
         {isAdmin && !isLoading && (
           <>
+            {mostrarGerenciamentoUsuarios && (
             <section className="mb-8 rounded-2xl border bg-card p-4 sm:p-5">
               <div className="mb-4">
                 <h2 className="text-xl font-bold text-primary">Gerenciar usuários</h2>
@@ -537,6 +540,7 @@ function Admin() {
               )}
               <p className="mt-3 text-xs text-muted-foreground">Por segurança, sua própria conta não pode ser alterada ou excluída por aqui. O site também impede excluir o último administrador.</p>
             </section>
+            )}
             <section className="mb-8">
               <div className="mb-4">
                 <p className="text-sm font-medium uppercase tracking-wider text-muted-foreground">Visão geral</p>
