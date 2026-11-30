@@ -76,6 +76,7 @@ function Admin() {
   const [bucketPronto, setBucketPronto] = useState(false);
   const [usuariosFeedback, setUsuariosFeedback] = useState("");
   const [alterandoUsuario, setAlterandoUsuario] = useState<string | null>(null);
+  const [excluindoUsuario, setExcluindoUsuario] = useState<string | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const reservasConhecidasRef = useRef<Set<string> | null>(null);
   const { data: isAdmin } = useQuery({
@@ -148,6 +149,21 @@ function Admin() {
       return;
     }
     setUsuariosFeedback("Permissão atualizada com sucesso.");
+    await recarregarUsuarios();
+  }
+
+  async function excluirUsuario(usuarioId: string, email: string) {
+    const confirmar = window.confirm(`ATENÇÃO: deseja excluir permanentemente a conta ${email}? A pessoa perderá o acesso ao site. Essa ação não poderá ser desfeita.`);
+    if (!confirmar) return;
+    setExcluindoUsuario(usuarioId);
+    setUsuariosFeedback("");
+    const { error } = await supabase.rpc("delete_site_user", { target_user_id: usuarioId });
+    setExcluindoUsuario(null);
+    if (error) {
+      setUsuariosFeedback("Não foi possível excluir o usuário: " + error.message);
+      return;
+    }
+    setUsuariosFeedback(`A conta ${email} foi excluída.`);
     await recarregarUsuarios();
   }
 
@@ -501,20 +517,25 @@ function Admin() {
                         <p className="mt-1 text-xs text-muted-foreground">Cadastro: {new Date(usuario.created_at).toLocaleDateString("pt-BR")} · Último acesso: {usuario.last_sign_in_at ? new Date(usuario.last_sign_in_at).toLocaleDateString("pt-BR") : "Ainda não entrou"}</p>
                         <div className="mt-2"><Badge variant={usuario.is_admin ? "default" : "secondary"}>{usuario.is_admin ? "Administrador" : "Hóspede"}</Badge></div>
                       </div>
-                      <div className="shrink-0">
+                      <div className="flex shrink-0 flex-wrap gap-2">
                         {usuario.id === usuarioAtualId ? (
-                          <span className="text-xs text-muted-foreground">Sua conta atual</span>
+                          <span className="self-center text-xs text-muted-foreground">Sua conta atual</span>
                         ) : (
-                          <Button type="button" size="sm" variant={usuario.is_admin ? "outline" : "default"} disabled={alterandoUsuario === usuario.id} onClick={() => void alterarPermissaoUsuario(usuario.id, !usuario.is_admin)}>
-                            {alterandoUsuario === usuario.id ? "Salvando…" : usuario.is_admin ? "Retirar administrador" : "Tornar administrador"}
-                          </Button>
+                          <>
+                            <Button type="button" size="sm" variant={usuario.is_admin ? "outline" : "default"} disabled={alterandoUsuario === usuario.id || excluindoUsuario === usuario.id} onClick={() => void alterarPermissaoUsuario(usuario.id, !usuario.is_admin)}>
+                              {alterandoUsuario === usuario.id ? "Salvando…" : usuario.is_admin ? "Retirar administrador" : "Tornar administrador"}
+                            </Button>
+                            <Button type="button" size="sm" variant="destructive" disabled={alterandoUsuario === usuario.id || excluindoUsuario === usuario.id} onClick={() => void excluirUsuario(usuario.id, usuario.email)}>
+                              {excluindoUsuario === usuario.id ? "Excluindo…" : "Excluir usuário"}
+                            </Button>
+                          </>
                         )}
                       </div>
                     </article>
                   ))}
                 </div>
               )}
-              <p className="mt-3 text-xs text-muted-foreground">Por segurança, a conta que está usando o painel não pode alterar a própria permissão. O site também não permite remover o último administrador.</p>
+              <p className="mt-3 text-xs text-muted-foreground">Por segurança, sua própria conta não pode ser alterada ou excluída por aqui. O site também impede excluir o último administrador.</p>
             </section>
             <section className="mb-8">
               <div className="mb-4">
