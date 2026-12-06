@@ -1,0 +1,6 @@
+<?php
+require __DIR__.'/includes/bootstrap.php';
+if (logged_in()) go(($_SESSION['role']??'')==='admin'?'admin.php':'index.php');
+$error='';
+if($_SERVER['REQUEST_METHOD']==='POST'){check_csrf();$email=strtolower(trim($_POST['email']??''));$s=$pdo->prepare('SELECT id,name,email,password_hash,role FROM users WHERE email=?');$s->execute([$email]);$u=$s->fetch();if($u && password_verify($_POST['password']??'',$u['password_hash'])){session_regenerate_id(true);$_SESSION['user_id']=$u['id'];$_SESSION['name']=$u['name'];$_SESSION['role']=$u['role'];go($u['role']==='admin'?'admin.php':'index.php');}$error='E-mail ou senha incorretos.';}
+?><!doctype html><html lang="pt-br"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Entrar - Surf Suítes</title><link rel="stylesheet" href="assets/style.css"><body class="auth"><main class="auth-card"><a href="index.php">← Voltar ao site</a><h1>Painel Surf Suítes</h1><?php if($error): ?><p class="error"><?=e($error)?></p><?php endif; ?><form method="post"><input type="hidden" name="csrf" value="<?=e(csrf())?>"><label>E-mail</label><input type="email" name="email" required autocomplete="username"><label>Senha</label><input type="password" name="password" required autocomplete="current-password"><button>Entrar</button></form></main></body></html>
