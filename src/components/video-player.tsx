@@ -38,7 +38,13 @@ export function getVideoEmbed(url: string): { platform: VideoPlatform; src: stri
 export function VideoPlayer({ url, title }: { url: string; title: string }) {
   const [erro, setErro] = useState(false);
   const embed = getVideoEmbed(url);
-  const arquivoDireto = (() => {\n    try {\n      return /\\.(mp4|webm|mov|ogg|m4v)$/i.test(new URL(url).pathname);\n    } catch {\n      return /\\.(mp4|webm|mov|ogg|m4v)(?:$|[?#])/i.test(url);\n    }\n  })();\n  if (arquivoDireto) {
+  const arquivoDireto = (() => {
+    try {
+      return /\.(mp4|webm|mov|ogg|m4v)$/i.test(new URL(url).pathname);
+    } catch {
+      return /\.(mp4|webm|mov|ogg|m4v)(?:$|[?#])/i.test(url);
+    }
+  })();
     return (
       <div className="relative aspect-video overflow-hidden rounded-t-2xl bg-black">
         <video src={url} title={title} controls playsInline preload="metadata" className="h-full w-full object-contain" />
