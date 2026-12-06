@@ -47,6 +47,13 @@ const telefoneWhatsApp = (telefone: string) => {
   return digitos.startsWith("55") ? digitos : `55${digitos}`;
 };
 
+function base64UrlToUint8Array(base64String: string): Uint8Array {
+  const padding = "=".repeat((4 - base64String.length % 4) % 4);
+  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const raw = window.atob(base64);
+  return Uint8Array.from(raw, (character) => character.charCodeAt(0));
+}
+
 function Admin() {
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -54,6 +61,8 @@ function Admin() {
   const [excluindo, setExcluindo] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<Record<string, string>>({});
   const [somAtivo, setSomAtivo] = useState(false);
+  const [pushStatus, setPushStatus] = useState("");
+  const [pushBusy, setPushBusy] = useState(false);
   const [filtro, setFiltro] = useState<"todas" | Status>("todas");
   const [busca, setBusca] = useState("");
   const [videoTitulo, setVideoTitulo] = useState("");
@@ -219,6 +228,46 @@ function Admin() {
       setSomAtivo(true);
     } catch {
       setFeedback((current) => ({ ...current, geral: "Não foi possível ativar o som neste navegador." }));
+    }
+  }
+
+  async function ativarNotificacoesCelular() {
+    if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+      setPushStatus("Este navegador não oferece suporte a notificações push.");
+      return;
+    }
+    setPushBusy(true);
+    setPushStatus("");
+    try {
+      const permission = await Notification.requestPermission();
+      if (permission !== "granted") {
+        setPushStatus("Permissão não concedida. Autorize as notificações nas configurações do navegador.");
+        return;
+      }
+      const registration = await navigator.serviceWorker.register("/sw.js");
+      await navigator.serviceWorker.ready;
+      const existing = await registration.pushManager.getSubscription();
+      const subscription = existing ?? await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: base64UrlToUint8Array("BBJI0XXRDQS9D8cq7BnxfAYLOHbnehz9Gd_3Y2RyvOtYx8icxiZuMHpMQWjr93fTDDmem3GMePe4uUBrGF3oq1s").buffer as ArrayBuffer,
+      });
+      const json = subscription.toJSON();
+      const userResult = await supabase.auth.getUser();
+      if (userResult.error || !userResult.data.user) throw new Error("Sua sessão expirou. Entre novamente no painel.");
+      if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) throw new Error("O navegador não retornou os dados necessários da inscrição.");
+      const { error } = await (supabase as any).from("push_subscriptions").upsert({
+        user_id: userResult.data.user.id,
+        endpoint: json.endpoint,
+        p256dh: json.keys.p256dh,
+        auth: json.keys.auth,
+        updated_at: new Date().toISOString(),
+      }, { onConflict: "endpoint" });
+      if (error) throw error;
+      setPushStatus("Notificações ativadas neste celular! Você receberá avisos de novas reservas.");
+    } catch (error) {
+      setPushStatus("Não foi possível ativar as notificações: " + (error instanceof Error ? error.message : "erro desconhecido"));
+    } finally {
+      setPushBusy(false);
     }
   }
 
@@ -490,10 +539,14 @@ function Admin() {
             <Button className="col-span-2 w-full sm:col-span-1 sm:w-auto" variant="outline" onClick={() => somAtivo ? setSomAtivo(false) : ativarSom()}>
               {somAtivo ? "🔕 Desativar sino" : "🔔 Ativar sino de novas reservas"}
             </Button>
+            <Button className="col-span-2 w-full sm:col-span-1 sm:w-auto" variant="default" onClick={ativarNotificacoesCelular} disabled={pushBusy}>
+              {pushBusy ? "Ativando..." : "📲 Ativar notificações no celular"}
+            </Button>
           </div>
         </div>
         {feedback.geral && <p className="mb-4 text-sm text-destructive" role="alert">{feedback.geral}</p>}
         {somAtivo && <p className="mb-4 text-sm text-muted-foreground">Aviso sonoro ligado. O painel verifica novas reservas a cada 10 segundos.</p>}
+        {pushStatus && <p className="mb-4 text-sm text-muted-foreground" role="status">{pushStatus}</p>}
         {isAdmin === false && <p className="text-muted-foreground">Esta conta não tem acesso ao painel.</p>}
         {isAdmin && isLoading && <p className="text-muted-foreground">Carregando painel…</p>}
         {isAdmin && !isLoading && (
