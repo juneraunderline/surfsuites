@@ -59,6 +59,10 @@ function Admin() {
   const navigate = useNavigate();
   const [confirmando, setConfirmando] = useState<string | null>(null);
   const [excluindo, setExcluindo] = useState<string | null>(null);
+  const [editandoReservaId, setEditandoReservaId] = useState<string | null>(null);
+  const [novaEntrada, setNovaEntrada] = useState("");
+  const [novaSaida, setNovaSaida] = useState("");
+  const [salvandoDatasReserva, setSalvandoDatasReserva] = useState(false);
   const [feedback, setFeedback] = useState<Record<string, string>>({});
   const [somAtivo, setSomAtivo] = useState(false);
   const [pushStatus, setPushStatus] = useState("");
@@ -476,6 +480,50 @@ function Admin() {
     await recarregarVideos();
   }
 
+  function iniciarEdicaoDatasReserva(reserva: (typeof reservas)[number]) {
+    setEditandoReservaId(reserva.id);
+    setNovaEntrada(reserva.check_in);
+    setNovaSaida(reserva.check_out);
+    setFeedback((current) => ({ ...current, [reserva.id]: "" }));
+  }
+
+  async function salvarNovasDatasReserva(id: string) {
+    if (!novaEntrada || !novaSaida || novaSaida <= novaEntrada) {
+      setFeedback((current) => ({ ...current, [id]: "Informe uma entrada e uma saída válidas. A saída deve ser depois da entrada." }));
+      return;
+    }
+
+    // Reservas canceladas não ocupam vaga. O intervalo é considerado no padrão
+    // de hospedagem: a saída no mesmo dia da próxima entrada não gera conflito.
+    const conflito = reservas.find((reserva) =>
+      reserva.id !== id &&
+      reserva.status !== "cancelada" &&
+      novaEntrada < reserva.check_out &&
+      novaSaida > reserva.check_in
+    );
+    if (conflito) {
+      setFeedback((current) => ({ ...current, [id]: `Estas datas se sobrepõem à reserva de ${conflito.nome} (${fmt(conflito.check_in)} a ${fmt(conflito.check_out)}). Escolha outro período.` }));
+      return;
+    }
+
+    setSalvandoDatasReserva(true);
+    setFeedback((current) => ({ ...current, [id]: "" }));
+    const { error } = await supabase.from("reservas").update({
+      check_in: novaEntrada,
+      check_out: novaSaida,
+    }).eq("id", id);
+    setSalvandoDatasReserva(false);
+
+    if (error) {
+      setFeedback((current) => ({ ...current, [id]: "Não foi possível atualizar as datas. Verifique suas permissões e tente novamente." }));
+      return;
+    }
+
+    setEditandoReservaId(null);
+    setFeedback((current) => ({ ...current, [id]: "Datas da reserva atualizadas com sucesso." }));
+    await qc.invalidateQueries({ queryKey: ["reservas"] });
+  }
+
   async function confirmarReserva(id: string) {
     setConfirmando(id);
     setFeedback((current) => ({ ...current, [id]: "" }));
@@ -776,6 +824,25 @@ function Admin() {
                 {r.email ? <> · <a className="text-primary underline" href={`mailto:${r.email}`}>{r.email}</a></> : <> · <span className="text-destructive">E-mail não informado</span></>}
               </p>
               {detalhesHospedes(r).mensagem && <p className="mt-2 whitespace-pre-wrap text-sm text-muted-foreground">{detalhesHospedes(r).mensagem}</p>}
+              {editandoReservaId === r.id ? (
+                <div className="mt-4 grid gap-3 rounded-xl border border-primary/20 bg-muted/40 p-3 sm:grid-cols-2">
+                  <p className="text-sm font-semibold text-primary sm:col-span-2">Alterar período da hospedagem</p>
+                  <label className="space-y-1 text-sm font-medium">Data de entrada
+                    <input type="date" required value={novaEntrada} onChange={(e) => setNovaEntrada(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 font-normal" />
+                  </label>
+                  <label className="space-y-1 text-sm font-medium">Data de saída
+                    <input type="date" required min={novaEntrada || undefined} value={novaSaida} onChange={(e) => setNovaSaida(e.target.value)} className="w-full rounded-md border bg-background px-3 py-2 font-normal" />
+                  </label>
+                  <div className="flex flex-wrap gap-2 sm:col-span-2">
+                    <Button type="button" size="sm" disabled={salvandoDatasReserva} onClick={() => void salvarNovasDatasReserva(r.id)}>{salvandoDatasReserva ? "Salvando datas…" : "Salvar novas datas"}</Button>
+                    <Button type="button" size="sm" variant="outline" disabled={salvandoDatasReserva} onClick={() => setEditandoReservaId(null)}>Cancelar edição</Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="mt-4">
+                  <Button type="button" size="sm" variant="outline" onClick={() => iniciarEdicaoDatasReserva(r)}>Editar datas</Button>
+                </div>
+              )}
               <div className="mt-4 flex flex-wrap gap-2">
                 <Button size="sm" disabled={confirmando === r.id || r.status === "confirmada"} onClick={() => confirmarReserva(r.id)}>
                   {confirmando === r.id ? "Confirmando…" : r.status === "confirmada" ? "Reserva confirmada" : "Confirmar reserva"}
