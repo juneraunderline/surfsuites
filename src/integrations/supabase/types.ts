@@ -24,6 +24,7 @@ export type Database = {
         Row: {
           check_in: string
           check_out: string
+          quarto: string | null
           created_at: string
           email: string | null
           hospedes: number
@@ -36,6 +37,7 @@ export type Database = {
         Insert: {
           check_in: string
           check_out: string
+          quarto?: string | null
           created_at?: string
           email?: string | null
           hospedes: number
@@ -48,6 +50,7 @@ export type Database = {
         Update: {
           check_in?: string
           check_out?: string
+          quarto?: string | null
           created_at?: string
           email?: string | null
           hospedes?: number
