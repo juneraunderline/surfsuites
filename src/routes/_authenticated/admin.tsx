@@ -63,6 +63,8 @@ function Admin() {
   const [novaEntrada, setNovaEntrada] = useState("");
   const [novaSaida, setNovaSaida] = useState("");
   const [salvandoDatasReserva, setSalvandoDatasReserva] = useState(false);
+  const [quartoSelecionado, setQuartoSelecionado] = useState("");
+  const [salvandoQuarto, setSalvandoQuarto] = useState(false);
   const [feedback, setFeedback] = useState<Record<string, string>>({});
   const [somAtivo, setSomAtivo] = useState(false);
   const [pushStatus, setPushStatus] = useState("");
@@ -487,6 +489,45 @@ function Admin() {
     setFeedback((current) => ({ ...current, [reserva.id]: "" }));
   }
 
+  function iniciarEdicaoQuarto(reserva: (typeof reservas)[number]) {
+    setEditandoReservaId(reserva.id);
+    setQuartoSelecionado(reserva.quarto || "");
+    setFeedback((current) => ({ ...current, [reserva.id]: "" }));
+  }
+
+  async function salvarQuartoReserva(id: string) {
+    const quarto = quartoSelecionado.trim();
+    if (!quarto) {
+      setFeedback((current) => ({ ...current, [id]: "Informe o quarto ou suíte destinado a esta reserva." }));
+      return;
+    }
+    const atual = reservas.find((reserva) => reserva.id === id);
+    if (!atual) return;
+    const conflito = reservas.find((reserva) =>
+      reserva.id !== id && reserva.status !== "cancelada" &&
+      (!reserva.quarto || reserva.quarto.trim().toLocaleLowerCase("pt-BR") === quarto.toLocaleLowerCase("pt-BR")) &&
+      atual.check_in < reserva.check_out && atual.check_out > reserva.check_in
+    );
+    if (conflito) {
+      const aviso = conflito.quarto
+        ? "A suíte " + quarto + " já está ocupada pela reserva de " + conflito.nome + " nesse período."
+        : "Não foi possível confirmar a disponibilidade: a reserva de " + conflito.nome + " ainda não tem quarto definido e coincide com essas datas.";
+      setFeedback((current) => ({ ...current, [id]: aviso }));
+      return;
+    }
+    setSalvandoQuarto(true);
+    setFeedback((current) => ({ ...current, [id]: "" }));
+    const { error } = await supabase.from("reservas").update({ quarto }).eq("id", id);
+    setSalvandoQuarto(false);
+    if (error) {
+      setFeedback((current) => ({ ...current, [id]: "Não foi possível salvar o quarto. Verifique suas permissões e tente novamente." }));
+      return;
+    }
+    setEditandoReservaId(null);
+    setFeedback((current) => ({ ...current, [id]: "Quarto definido com sucesso. Você já pode comunicar o hóspede pelo WhatsApp ou e-mail." }));
+    await qc.invalidateQueries({ queryKey: ["reservas"] });
+  }
+
   async function salvarNovasDatasReserva(id: string) {
     if (!novaEntrada || !novaSaida || novaSaida <= novaEntrada) {
       setFeedback((current) => ({ ...current, [id]: "Informe uma entrada e uma saída válidas. A saída deve ser depois da entrada." }));
@@ -498,6 +539,8 @@ function Admin() {
     const conflito = reservas.find((reserva) =>
       reserva.id !== id &&
       reserva.status !== "cancelada" &&
+      (!reservas.find((item) => item.id === id)?.quarto || !reserva.quarto ||
+        reserva.quarto.trim().toLocaleLowerCase("pt-BR") === reservas.find((item) => item.id === id)?.quarto?.trim().toLocaleLowerCase("pt-BR")) &&
       novaEntrada < reserva.check_out &&
       novaSaida > reserva.check_in
     );
@@ -814,6 +857,9 @@ function Admin() {
                   <p className="text-sm text-muted-foreground">
                     {fmt(r.check_in)} → {fmt(r.check_out)} · {detalhesHospedes(r).resumo}
                   </p>
+                  <p className="mt-1 text-sm font-medium text-primary">
+                    {r.quarto ? "Quarto definido: " + r.quarto : "Quarto ainda não definido"}
+                  </p>
                 </div>
                 <Badge variant={r.status === "confirmada" ? "default" : r.status === "cancelada" ? "destructive" : "secondary"}>
                   {r.status}
@@ -824,6 +870,21 @@ function Admin() {
                 {r.email ? <> · <a className="text-primary underline" href={`mailto:${r.email}`}>{r.email}</a></> : <> · <span className="text-destructive">E-mail não informado</span></>}
               </p>
               {detalhesHospedes(r).mensagem && <p className="mt-2 whitespace-pre-wrap text-sm text-muted-foreground">{detalhesHospedes(r).mensagem}</p>}
+              {editandoReservaId === r.id ? (
+                <div className="mt-4 rounded-xl border border-primary/20 bg-muted/40 p-3">
+                  <label className="block space-y-1 text-sm font-medium">Quarto / suíte destinado ao hóspede
+                    <input type="text" maxLength={80} value={quartoSelecionado} onChange={(e) => setQuartoSelecionado(e.target.value)} placeholder="Ex.: Suíte 06" className="w-full rounded-md border bg-background px-3 py-2 font-normal" />
+                  </label>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <Button type="button" size="sm" disabled={salvandoQuarto} onClick={() => void salvarQuartoReserva(r.id)}>{salvandoQuarto ? "Salvando quarto…" : "Salvar quarto"}</Button>
+                    <Button type="button" size="sm" variant="outline" disabled={salvandoQuarto} onClick={() => setEditandoReservaId(null)}>Cancelar</Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="mt-3">
+                  <Button type="button" size="sm" variant="outline" onClick={() => iniciarEdicaoQuarto(r)}>{r.quarto ? "Alterar quarto" : "Definir quarto"}</Button>
+                </div>
+              )}
               {editandoReservaId === r.id ? (
                 <div className="mt-4 grid gap-3 rounded-xl border border-primary/20 bg-muted/40 p-3 sm:grid-cols-2">
                   <p className="text-sm font-semibold text-primary sm:col-span-2">Alterar período da hospedagem</p>
@@ -849,7 +910,7 @@ function Admin() {
                 </Button>
                 <a
                   className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-3 text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground"
-                  href={`https://wa.me/${telefoneWhatsApp(r.telefone)}?text=${encodeURIComponent(`Olá, ${r.nome}! Sua reserva na SurfSuites está confirmada. Entrada: ${fmt(r.check_in)}. Saída: ${fmt(r.check_out)}. Hóspedes: ${detalhesHospedes(r).resumo}. Aguardamos você!`)}`}
+                  href={`https://wa.me/${telefoneWhatsApp(r.telefone)}?text=${encodeURIComponent(`Olá, ${r.nome}! Sua reserva na SurfSuites está confirmada. Entrada: ${fmt(r.check_in)}. Saída: ${fmt(r.check_out)}. Hóspedes: ${detalhesHospedes(r).resumo}.${r.quarto ? " Seu quarto será: " + r.quarto + "." : ""} Aguardamos você!`)}`}
                   target="_blank"
                   rel="noreferrer"
                 >
@@ -858,7 +919,7 @@ function Admin() {
                 {r.email ? (
                   <a
                     className="inline-flex h-9 items-center justify-center rounded-md border border-input bg-background px-3 text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground"
-                    href={`mailto:${r.email}?subject=${encodeURIComponent("Confirmação de reserva - SurfSuites")}&body=${encodeURIComponent(`Olá, ${r.nome}! Sua reserva na SurfSuites está confirmada. Entrada: ${fmt(r.check_in)}. Saída: ${fmt(r.check_out)}. Hóspedes: ${detalhesHospedes(r).resumo}. Aguardamos você! Equipe SurfSuites.`)}`}
+                    href={`mailto:${r.email}?subject=${encodeURIComponent("Confirmação de reserva - SurfSuites")}&body=${encodeURIComponent(`Olá, ${r.nome}! Sua reserva na SurfSuites está confirmada. Entrada: ${fmt(r.check_in)}. Saída: ${fmt(r.check_out)}. Hóspedes: ${detalhesHospedes(r).resumo}.${r.quarto ? " Seu quarto será: " + r.quarto + "." : ""} Aguardamos você! Equipe SurfSuites.`)}`}
                   >
                     Preparar e-mail
                   </a>
