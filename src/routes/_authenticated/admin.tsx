@@ -63,6 +63,7 @@ function Admin() {
   const [novaEntrada, setNovaEntrada] = useState("");
   const [novaSaida, setNovaSaida] = useState("");
   const [salvandoDatasReserva, setSalvandoDatasReserva] = useState(false);
+  const [editandoQuartoId, setEditandoQuartoId] = useState<string | null>(null);
   const [quartoSelecionado, setQuartoSelecionado] = useState("");
   const [salvandoQuarto, setSalvandoQuarto] = useState(false);
   const [feedback, setFeedback] = useState<Record<string, string>>({});
@@ -490,7 +491,7 @@ function Admin() {
   }
 
   function iniciarEdicaoQuarto(reserva: (typeof reservas)[number]) {
-    setEditandoReservaId(reserva.id);
+    setEditandoQuartoId(reserva.id);
     setQuartoSelecionado(reserva.quarto || "");
     setFeedback((current) => ({ ...current, [reserva.id]: "" }));
   }
@@ -523,7 +524,7 @@ function Admin() {
       setFeedback((current) => ({ ...current, [id]: "Não foi possível salvar o quarto. Verifique suas permissões e tente novamente." }));
       return;
     }
-    setEditandoReservaId(null);
+    setEditandoQuartoId(null);
     setFeedback((current) => ({ ...current, [id]: "Quarto definido com sucesso. Você já pode comunicar o hóspede pelo WhatsApp ou e-mail." }));
     await qc.invalidateQueries({ queryKey: ["reservas"] });
   }
@@ -870,14 +871,14 @@ function Admin() {
                 {r.email ? <> · <a className="text-primary underline" href={`mailto:${r.email}`}>{r.email}</a></> : <> · <span className="text-destructive">E-mail não informado</span></>}
               </p>
               {detalhesHospedes(r).mensagem && <p className="mt-2 whitespace-pre-wrap text-sm text-muted-foreground">{detalhesHospedes(r).mensagem}</p>}
-              {editandoReservaId === r.id ? (
+              {editandoQuartoId === r.id ? (
                 <div className="mt-4 rounded-xl border border-primary/20 bg-muted/40 p-3">
                   <label className="block space-y-1 text-sm font-medium">Quarto / suíte destinado ao hóspede
                     <input type="text" maxLength={80} value={quartoSelecionado} onChange={(e) => setQuartoSelecionado(e.target.value)} placeholder="Ex.: Suíte 06" className="w-full rounded-md border bg-background px-3 py-2 font-normal" />
                   </label>
                   <div className="mt-2 flex flex-wrap gap-2">
                     <Button type="button" size="sm" disabled={salvandoQuarto} onClick={() => void salvarQuartoReserva(r.id)}>{salvandoQuarto ? "Salvando quarto…" : "Salvar quarto"}</Button>
-                    <Button type="button" size="sm" variant="outline" disabled={salvandoQuarto} onClick={() => setEditandoReservaId(null)}>Cancelar</Button>
+                    <Button type="button" size="sm" variant="outline" disabled={salvandoQuarto} onClick={() => setEditandoQuartoId(null)}>Cancelar</Button>
                   </div>
                 </div>
               ) : (
