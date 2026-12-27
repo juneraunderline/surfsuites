@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import surfSuitesLogo from "@/assets/surf-suites-logo.png";
+import heroImage from "@/assets/hero.jpg";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -102,7 +103,7 @@ function Index() {
   return (
     <main>
       <section className="relative h-[310px] overflow-hidden md:h-[280px] lg:h-[320px]">
-        <img src="https://lh3.googleusercontent.com/gps-cs-s/ANWiy9RcahhdV5oYmQt5xauyTz2-g8HPS2BGsggxm1axemV2QFkUf84jgJk5OoEB7jWPFVaDsXvTopZWDl5GX78OlhkTiLInwgXKNR0XLtPXDz3qeyc7jogHubTLYR4yrks1m87awf1U=s680-w680-h510-rw" alt="Fachada da Pousada Surf Suítes em Peruíbe" width={680} height={510} className="absolute inset-0 h-full w-full object-cover object-center" />
+        <img src={heroImage} alt="Fachada da Pousada Surf Suítes em Peruíbe" width={680} height={510} className="absolute inset-0 h-full w-full object-cover object-center" />
         <div className="absolute inset-0 bg-black/45 md:bg-black/70" />
         <div className="absolute inset-0 flex items-center">
           <div className="mx-auto w-full max-w-5xl px-5 py-4 text-primary-foreground">
