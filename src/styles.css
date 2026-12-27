@@ -162,3 +162,26 @@
   h1, h2, h3 { font-family: var(--font-display); }
 }
 .bg-sunset { background-image: var(--gradient-sunset); }
+
+
+/* Painel administrativo: mantém todos os atalhos visíveis sem rolagem horizontal. */
+@media (min-width: 640px) {
+  .max-w-4xl > .mb-6.flex.flex-col {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .max-w-4xl > .mb-6.flex.flex-col > div.grid {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
+  .max-w-4xl > .mb-6.flex.flex-col > div.grid > button {
+    width: 100%;
+    min-width: 0;
+    white-space: normal;
+    text-align: center;
+  }
+}
