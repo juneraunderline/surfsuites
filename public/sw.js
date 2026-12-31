@@ -9,8 +9,9 @@ self.addEventListener("push", (event) => {
   const title = payload.title || "Nova reserva recebida — Surf Suítes";
   const options = {
     body: payload.body || "Uma nova pessoa enviou um pedido de reserva.",
-    icon: "/favicon.ico",
-    badge: "/favicon.ico",
+    // Use the site's Surf Suítes brand mark instead of Vercel's default icon.
+    icon: "/favicon.svg",
+    badge: "/favicon.svg",
     tag: payload.tag || "surf-suites-reserva",
     renotify: true,
     data: { url: payload.url || "/admin" },
